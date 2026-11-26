@@ -6,10 +6,49 @@ final class SearchState {
     var searchText: String = ""
     var debouncedSearchText: String = ""
     var selectedContentTypes: Set<ContentType> = []
+    /// Nil includes every source, including records without attribution.
+    var sourceApp: SourceApp?
     var dateFilter: DateFilter = .all
     var selectedIndex: Int? = nil
 
     private var debounceTask: Task<Void, Never>?
+
+    /// Bundle identifiers survive renames. Imported clips can have only a name or no attribution.
+    enum SourceApp: Hashable {
+        case bundle(String)
+        case name(String)
+        case unknown
+
+        /// - Parameter item: A stored clip with its original source metadata.
+        init(_ item: ClipboardItem) {
+            if let id = item.sourceAppBundleId, !id.isEmpty {
+                self = .bundle(id)
+            } else if let name = item.sourceAppName, !name.isEmpty {
+                self = .name(name)
+            } else {
+                self = .unknown
+            }
+        }
+    }
+
+    /// Collects source choices from the entire history, independently of other active filters.
+    /// - Parameter items: History ordered newest first, so the latest available app name wins.
+    static func sourceOptions(from items: [ClipboardItem]) -> [(source: SourceApp, title: String)] {
+        /// Fallback to the bundle ID if no clip has a readable name for this app.
+        var titles: [SourceApp: String] = [:]
+        for item in items {
+            /// Identity used for both menu choices and matching.
+            let source = SourceApp(item)
+            if titles[source, default: ""].isEmpty {
+                titles[source] = item.sourceAppName ?? ""
+            }
+        }
+        return titles.map { source, name in
+            if !name.isEmpty { return (source, name) }
+            if case .bundle(let id) = source { return (source, id) }
+            return (source, String(localized: "Unknown"))
+        }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
 
     enum DateFilter: String, CaseIterable, Sendable {
         case all = "All"
@@ -44,9 +83,9 @@ final class SearchState {
         !searchText.isEmpty || hasFilters
     }
 
-    /// Whether a type or date filter is narrowing the list.
+    /// Whether a type, source or date filter is narrowing the list.
     var hasFilters: Bool {
-        !selectedContentTypes.isEmpty || dateFilter != .all
+        !selectedContentTypes.isEmpty || sourceApp != nil || dateFilter != .all
     }
 
     func updateSearch(_ text: String) {
@@ -66,9 +105,7 @@ final class SearchState {
     func reset() {
         searchText = ""
         debouncedSearchText = ""
-        selectedContentTypes = []
-        dateFilter = .all
-        selectedIndex = nil
+        clearFilters()
         debounceTask?.cancel()
     }
 
@@ -79,9 +116,10 @@ final class SearchState {
         debounceTask?.cancel()
     }
 
-    /// Drops the type and date filters, keeping the search text.
+    /// Drops all filters, keeping the search text.
     func clearFilters() {
         selectedContentTypes = []
+        sourceApp = nil
         dateFilter = .all
         selectedIndex = nil
     }
@@ -100,11 +138,14 @@ final class SearchState {
         let contentTypes = selectedContentTypes
         let query = debouncedSearchText
 
-        guard startDate != nil || !contentTypes.isEmpty || !query.isEmpty else {
+        guard hasFilters || !query.isEmpty else {
             return items
         }
 
         return items.filter { item in
+            if let sourceApp, SourceApp(item) != sourceApp {
+                return false
+            }
             if let startDate, item.copiedAt < startDate {
                 return false
             }

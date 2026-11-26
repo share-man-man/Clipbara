@@ -118,6 +118,11 @@ struct CardGridView: View {
                 updateFilteredItems(from: items)
             }
         }
+        .onChange(of: appState.searchState.sourceApp) { _, _ in
+            if appState.selectedTab == .history {
+                updateFilteredItems(from: items)
+            }
+        }
         .onAppear {
             updateFilteredItems(from: items)
         }

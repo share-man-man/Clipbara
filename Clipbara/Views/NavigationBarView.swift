@@ -285,7 +285,7 @@ struct NavigationBarView: View {
 
             // Filters narrow the same list the search does, so they live in
             // the field rather than in the options menu at the far right.
-            FilterMenuButton(searchState: appState.searchState)
+            FilterMenuButton(historyItems: historyItems)
         }
         .padding(.leading, 10)
         .padding(.trailing, 4)
@@ -650,10 +650,14 @@ private struct OptionsMenuButton: View {
     }
 }
 
-// MARK: - FilterMenuButton (type and date filters, inside the search field)
+// MARK: - History filters
 
 private struct FilterMenuButton: View {
-    let searchState: SearchState
+    @Environment(AppState.self) private var appState
+    /// Unfiltered records used to build the source menu only when it opens.
+    let historyItems: [ClipboardItem]
+
+    private var searchState: SearchState { appState.searchState }
 
     @State private var isHovered = false
 
@@ -698,6 +702,17 @@ private struct FilterMenuButton: View {
         typeMenuItem.submenu = typeMenu
         menu.addItem(typeMenuItem)
 
+        // The All choice clears just the source, preserving the date and type selections.
+        let sourceMenu = NSMenu()
+        sourceMenu.addItem(sourceItem(nil, title: String(localized: "All")))
+        for option in SearchState.sourceOptions(from: historyItems) {
+            sourceMenu.addItem(sourceItem(option.source, title: option.title))
+        }
+        /// A distinct submenu keeps source names out of ordinary text matching.
+        let sourceMenuItem = NSMenuItem(title: String(localized: "Filter by Source App"), action: nil, keyEquivalent: "")
+        sourceMenuItem.submenu = sourceMenu
+        menu.addItem(sourceMenuItem)
+
         // Filter by Date submenu
         let dateMenu = NSMenu()
         for filter in SearchState.DateFilter.allCases {
@@ -725,6 +740,22 @@ private struct FilterMenuButton: View {
 
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
+
+    /// - Parameters:
+    ///   - source: The source identity, or nil for all sources.
+    ///   - title: Readable app name, falling back to the bundle ID.
+    private func sourceItem(_ source: SearchState.SourceApp?, title: String) -> NSMenuItem {
+        /// Native menu checkmarks mirror the active source when the menu reopens.
+        let item = NSMenuItem(title: title, action: #selector(MenuActionTarget.performAction(_:)), keyEquivalent: "")
+        item.target = MenuActionTarget.shared
+        item.representedObject = MenuAction.setSourceApp(source, appState)
+        item.state = searchState.sourceApp == source ? .on : .off
+        if case .bundle(let id) = source {
+            item.image = AppIconProvider.icon(for: id)
+            item.toolTip = id
+        }
+        return item
+    }
 }
 
 // MARK: - NSMenu action helpers
@@ -733,6 +764,7 @@ private enum MenuAction {
     case toggleContentType(ContentType, SearchState)
     case clearFilters(SearchState)
     case setDateFilter(SearchState.DateFilter, SearchState)
+    case setSourceApp(SearchState.SourceApp?, AppState)
     case toggleAlwaysPlainText
     case openSettings(AppState)
 }
@@ -751,6 +783,12 @@ private final class MenuActionTarget: NSObject {
                 state.clearFilters()
             case .setDateFilter(let filter, let state):
                 state.dateFilter = filter
+            case .setSourceApp(let source, let appState):
+                appState.panelController.selectTab(.history)
+                if appState.searchState.sourceApp != source {
+                    appState.searchState.selectedIndex = nil
+                    appState.searchState.sourceApp = source
+                }
             case .toggleAlwaysPlainText:
                 let key = PasteService.alwaysPlainTextDefaultsKey
                 UserDefaults.standard.set(!UserDefaults.standard.bool(forKey: key), forKey: key)

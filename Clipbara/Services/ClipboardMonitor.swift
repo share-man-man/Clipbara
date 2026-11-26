@@ -110,8 +110,9 @@ final class ClipboardMonitor {
         }
 
         // Check excluded apps
-        if let frontApp = NSWorkspace.shared.frontmostApplication,
-           let bundleId = frontApp.bundleIdentifier,
+        /// Use the same source for privacy checks, duplicate detection and history filtering.
+        let sourceApp = NSWorkspace.shared.frontmostApplication
+        if let bundleId = sourceApp?.bundleIdentifier,
            excludedBundleIds.contains(bundleId) {
             return
         }
@@ -123,12 +124,11 @@ final class ClipboardMonitor {
             .joined()
 
         // Duplicate check within last 10 seconds
-        if let recent = recentDuplicate(hash: hash) {
+        if let recent = recentDuplicate(hash: hash, source: sourceApp) {
             onCapture?(recent)
             return
         }
 
-        let sourceApp = NSWorkspace.shared.frontmostApplication
         let item = ClipboardItem(
             contentType: content.contentType,
             rawData: content.rawData,
@@ -164,11 +164,20 @@ final class ClipboardMonitor {
         try? HistoryRetention.current.prune(in: modelContext, limit: historyLimit)
     }
 
-    private func recentDuplicate(hash: String) -> ClipboardItem? {
+    /// Avoid suppressing an identical copy from another app in its source filter.
+    /// - Parameters:
+    ///   - hash: Content fingerprint of the current copy.
+    ///   - source: The application that supplied the copy.
+    private func recentDuplicate(hash: String, source: NSRunningApplication?) -> ClipboardItem? {
         guard let modelContext else { return nil }
+        /// Prefer bundle identity, falling back to the captured name for unbundled apps.
+        let bundle = source?.bundleIdentifier
+        /// The display name matters only when no bundle identifier is available.
+        let name = source?.localizedName
         let tenSecondsAgo = Date().addingTimeInterval(-10)
         let predicate = #Predicate<ClipboardItem> { item in
-            item.contentHash == hash && item.copiedAt > tenSecondsAgo
+            item.contentHash == hash && item.copiedAt > tenSecondsAgo &&
+                item.sourceAppBundleId == bundle && (bundle != nil || item.sourceAppName == name)
         }
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: predicate)
         descriptor.fetchLimit = 1
