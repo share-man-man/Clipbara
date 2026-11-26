@@ -142,7 +142,7 @@ struct PinboardGridView: View {
             appState.draggedPinboardEntry = .init(entryID: entry.id, clipID: item.id, pinboardID: pinboardId)
             return item.dragProvider()
         }
-        .onDrop(of: [.text], delegate: ReorderDropDelegate(
+        .onDrop(of: [.pasteClipClipboardItemID, .text], delegate: ReorderDropDelegate(
             target: entry,
             orderedEntries: $orderedEntries,
             draggingEntry: $draggingEntry,

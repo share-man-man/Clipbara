@@ -117,7 +117,7 @@ final class ClipboardMonitor {
             return
         }
 
-        guard let content = classifier.classify(pasteboard) else { return }
+        guard let content = classifier.classify(pasteboard, sourceBundleID: sourceApp?.bundleIdentifier) else { return }
 
         let hash = SHA256.hash(data: content.rawData)
             .compactMap { String(format: "%02x", $0) }
@@ -145,6 +145,10 @@ final class ClipboardMonitor {
 
         modelContext?.insert(item)
         try? modelContext?.save()
+        if let url = content.thumbnailFileURL {
+            // A bounded preview can be saved without delaying the monitor's next copy.
+            Task { await FileImageThumbnail.storeIfNeeded(for: item, from: url) }
+        }
         cleanupOldItems()
         refreshLatestItems()
         SoundFeedback.playCopy()

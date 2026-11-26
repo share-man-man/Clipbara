@@ -19,6 +19,8 @@ enum ClipMetadata {
     enum FileInfo {
         case file(byteCount: Int64)
         case folder
+        /// A multi-file copy reports the item count without opening files on disk.
+        case group(count: Int)
         /// The file was moved or deleted since it was copied.
         case missing
     }
@@ -40,7 +42,7 @@ enum ClipMetadata {
     }
 
     /// Looks up the copied file on disk.
-    /// - Parameter item: A file clip, whose raw data is its file URL string.
+    /// - Parameter item: A clip containing one or more file references.
     static func fileInfo(for item: ClipboardItem) -> FileInfo {
         if let cached = fileInfoCache[item.id] {
             return cached
@@ -72,11 +74,11 @@ enum ClipMetadata {
         )
     }
 
-    /// - Parameter data: The clip's raw data, a UTF-8 file URL string.
+    /// - Parameter data: The stored Finder selection.
     private static func readFileInfo(from data: Data) -> FileInfo {
-        guard let urlString = String(data: data, encoding: .utf8),
-              let url = URL(string: urlString),
-              let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else {
+        guard let files = FileClip(data: data), let url = files.urls.first else { return .missing }
+        if files.urls.count > 1 { return .group(count: files.urls.count) }
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else {
             return .missing
         }
         if attributes[.type] as? FileAttributeType == .typeDirectory {

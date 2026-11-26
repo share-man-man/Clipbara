@@ -105,6 +105,7 @@ Both global shortcuts and the Quick Look key can be changed in **Settings > Shor
 - Text, rich text, HTML, images, links, files, and colors
 - Optional iCloud sync with Clipbara for iPhone (App Store build)
 - Search by content or title and combine source app, type, and date filters in History
+- Finder selections stay together in one card. A single image file shows a thumbnail and pastes as the original file. Press Space to review the filenames and paths in a selection.
 - Pinboards for the clips you keep reusing, with clips movable between them
 - Quick Look preview without leaving the panel, and text editing inside it
 - Paste as plain text, always or per paste

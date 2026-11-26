@@ -62,7 +62,7 @@ struct ClipboardCardView: View {
                 let trimmed = renameText.trimmingCharacters(in: .whitespaces)
                 // Clearing the field, or leaving the type name that was
                 // filled in, goes back to showing the type.
-                item.userTitle = trimmed.isEmpty || trimmed == item.contentType.displayName ? nil : trimmed
+                item.userTitle = trimmed.isEmpty || trimmed == defaultTitle ? nil : trimmed
                 try? modelContext.save()
             }
         }
@@ -86,7 +86,7 @@ struct ClipboardCardView: View {
             Button("Rename") {
                 // Start from the name the header shows: the user's title, or
                 // the type name for a clip that was never renamed.
-                renameText = item.userTitle ?? item.contentType.displayName
+                renameText = item.userTitle ?? defaultTitle
                 isRenaming = true
             }
             if AppState.canEdit(item) {
@@ -250,14 +250,27 @@ struct ClipboardCardView: View {
     /// The clip's type (or the name the user gave it) as an icon and label.
     private var typeLabel: some View {
         HStack(spacing: 4) {
-            Image(systemName: item.contentType.systemImage)
+            Image(systemName: isFileGroup ? "doc.on.doc" : item.contentType.systemImage)
                 .font(DesignTokens.Header.typeIconFont)
 
-            Text(item.userTitle ?? item.contentType.displayName)
+            Text(item.userTitle ?? defaultTitle)
                 .font(DesignTokens.Header.titleFont)
                 .lineLimit(1)
         }
         .foregroundStyle(headerTextColor)
+    }
+
+    /// Distinguish a whole Finder selection even when the user has renamed its card.
+    private var isFileGroup: Bool {
+        if item.contentType == .fileURL, case .group = ClipMetadata.fileInfo(for: item) {
+            return true
+        }
+        return false
+    }
+
+    /// The built-in title shown until the user gives this card a name.
+    private var defaultTitle: String {
+        isFileGroup ? String(localized: "Files") : item.contentType.displayName
     }
 
     // MARK: - Footer View
@@ -318,6 +331,8 @@ struct ClipboardCardView: View {
             return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
         case .fileURL:
             switch ClipMetadata.fileInfo(for: item) {
+            case .group(let count):
+                return String(localized: "\(count) files")
             case .file(let byteCount):
                 return ByteCountFormatter.string(fromByteCount: byteCount, countStyle: .file)
             case .folder:

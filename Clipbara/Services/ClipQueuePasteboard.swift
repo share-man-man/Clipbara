@@ -65,7 +65,8 @@ final class ClipQueuePasteboard: NSObject, NSPasteboardItemDataProvider {
 
     private let pasteboard: NSPasteboard
 
-    private var data: [NSPasteboard.PasteboardType: Data] = [:]
+    /// Promised representations belong to individual items: every file uses the same URL type.
+    private var data: [NSPasteboardItem: [NSPasteboard.PasteboardType: Data]] = [:]
     private var placement = 0
     private var handledPlacement = 0
     private var changeCount: Int?
@@ -95,25 +96,31 @@ final class ClipQueuePasteboard: NSObject, NSPasteboardItemDataProvider {
         return Self.markerTypes.allSatisfy(types.contains)
     }
 
-    func place(_ contents: [(NSPasteboard.PasteboardType, Data)]) {
+    /// Promises all pasteboard items for one queue entry and counts their reads as one paste.
+    /// - Parameter contents: Ordered items and their available representations.
+    func place(_ contents: [PasteboardRepresentations]) {
         pending?.cancel()
         pending = nil
         placement += 1
-        data = Dictionary(contents, uniquingKeysWith: { first, _ in first })
+        data.removeAll()
         placedAgain = replacing
         if !placedAgain { replaceStreak = 0 }
 
-        let item = NSPasteboardItem()
-        item.setDataProvider(self, forTypes: contents.map(\.0))
-        // The nspasteboard.org markers for other apps, plus our own so the
-        // clipboard monitor doesn't record this as a copy.
-        for type in Self.markerTypes + [OwnPasteboardWrite.type] {
-            item.setData(Data(), forType: type)
+        /// A consumer can request the files in any order and ask for more than one type.
+        let items = contents.map { representations in
+            /// Keep the promise attached to the file it describes.
+            let item = NSPasteboardItem()
+            data[item] = Dictionary(representations, uniquingKeysWith: { first, _ in first })
+            item.setDataProvider(self, forTypes: representations.map(\.0))
+            for type in Self.markerTypes + [OwnPasteboardWrite.type] {
+                item.setData(Data(), forType: type)
+            }
+            return item
         }
         // This Mac only: Universal Clipboard otherwise fetches file URLs (the
         // path that comes with an image) right away, which looks like a paste.
         pasteboard.prepareForNewContents(with: .currentHostOnly)
-        pasteboard.writeObjects([item])
+        pasteboard.writeObjects(items)
         changeCount = pasteboard.changeCount
         placedAt = Date()
     }
@@ -160,7 +167,7 @@ final class ClipQueuePasteboard: NSObject, NSPasteboardItemDataProvider {
     nonisolated func pasteboardFinishedWithDataProvider(_ pasteboard: NSPasteboard) {}
 
     private func provide(item: NSPasteboardItem, type: NSPasteboard.PasteboardType) {
-        guard let value = data[type] else { return }
+        guard let value = data[item]?[type] else { return }
         item.setData(value, forType: type)
         guard handledPlacement != placement else { return }
         handledPlacement = placement

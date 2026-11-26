@@ -264,41 +264,8 @@ struct PreviewView: View {
     // MARK: - File Preview
 
     private var filePreview: some View {
-        HStack(spacing: 14) {
-            let fileIcon: NSImage = {
-                if let urlString = String(data: item.rawData, encoding: .utf8),
-                   let url = URL(string: urlString) {
-                    return NSWorkspace.shared.icon(forFile: url.path)
-                }
-                return NSWorkspace.shared.icon(for: .data)
-            }()
-
-            ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.orange.opacity(0.08))
-                    .frame(width: 56, height: 56)
-                Image(nsImage: fileIcon)
-                    .resizable()
-                    .frame(width: 40, height: 40)
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
-                let fileName = item.textContent?.components(separatedBy: "/").last ?? String(localized: "File")
-                Text(fileName)
-                    .font(.system(size: 15, weight: .semibold))
-                    .lineLimit(2)
-
-                Text(item.textContent ?? "")
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .textSelection(.enabled)
-            }
-
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
+        FileClipPreview(item: item)
+            .padding(16)
     }
 
     // MARK: - Color Preview

@@ -26,7 +26,7 @@ final class ClipQueuePasteboardTests: XCTestCase {
     }
 
     private func place(_ text: String) {
-        board.place([(.string, Data(text.utf8)), (.rtf, Data("{\\rtf1 \(text)}".utf8))])
+        board.place([[(.string, Data(text.utf8)), (.rtf, Data("{\\rtf1 \(text)}".utf8))]])
     }
 
     /// ⌘V pressed after the item was placed.
@@ -75,6 +75,28 @@ final class ClipQueuePasteboardTests: XCTestCase {
         XCTAssertEqual(pasteboard.string(forType: .string), "b")
         try await settle()
         XCTAssertEqual(pastes, 2)
+    }
+
+    func testAFileGroupSuppliesEachURLAndAdvancesOnlyOnce() async throws {
+        /// Two files with the same name must still provide distinct URLs.
+        let urls = [URL(fileURLWithPath: "/tmp/A/file"), URL(fileURLWithPath: "/tmp/B/file")]
+        XCTAssertTrue(pasteboard.writeObjects(urls as [NSURL]))
+        /// Queue the same model that the history monitor would have saved.
+        let files = try XCTUnwrap(FileClip(pasteboard: pasteboard))
+        /// The queue uses the same pasteboard representations as ordinary restores.
+        let item = ClipboardItem(contentType: .fileURL, rawData: files.rawData, textContent: files.names, contentHash: "group")
+        board.place(PasteService().contents(for: item, asPlainText: false))
+        pressPaste()
+        /// Read out of order to verify promises are bound to individual files.
+        let placed = try XCTUnwrap(pasteboard.pasteboardItems)
+        XCTAssertEqual(placed.count, urls.count)
+        for (file, url) in zip(placed, urls).reversed() {
+            XCTAssertEqual(file.string(forType: .fileURL), url.absoluteString)
+            XCTAssertTrue(file.types.contains(OwnPasteboardWrite.type))
+        }
+        try await settle()
+        XCTAssertEqual(pastes, 1)
+        XCTAssertEqual(replaces, 0)
     }
 
     func testAReadRightAfterAnAppActivatesPutsTheItemBackInstead() async throws {

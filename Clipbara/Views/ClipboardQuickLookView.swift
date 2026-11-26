@@ -367,44 +367,10 @@ struct ClipboardQuickLookView: View {
     }
 
     private var fileContent: some View {
-        let fileIcon: NSImage = {
-            if let urlString = String(data: item.rawData, encoding: .utf8),
-               let url = URL(string: urlString) {
-                return NSWorkspace.shared.icon(forFile: url.path)
-            }
-            return NSWorkspace.shared.icon(for: .data)
-        }()
-        let fileName = item.textContent?.components(separatedBy: "/").last ?? String(localized: "File")
-
-        return VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color.orange.opacity(0.10))
-                        .frame(width: 64, height: 64)
-                    Image(nsImage: fileIcon)
-                        .resizable()
-                        .frame(width: 46, height: 46)
-                }
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(fileName)
-                        .font(.system(size: 20, weight: .semibold))
-                        .lineLimit(2)
-
-                    Text(item.textContent ?? "")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(3)
-                        .textSelection(.enabled)
-                }
-            }
-
-            Spacer()
-        }
-        .padding(22)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(contentBackground)
+        FileClipPreview(item: item)
+            .padding(22)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(contentBackground)
     }
 
     private var colorContent: some View {

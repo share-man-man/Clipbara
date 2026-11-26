@@ -261,6 +261,10 @@ targets:
       - path: Clipbara/Utilities/PasteKeyCode.swift
       - path: Clipbara/Utilities/ClipQueueList.swift
       - path: Clipbara/Services/ContentTypeClassifier.swift
+      - path: Clipbara/Models/FileClip.swift
+      - path: Clipbara/Utilities/FileImageThumbnail.swift
+      - path: Clipbara/Services/PasteService.swift
+      - path: Clipbara/Services/ReviewPrompter.swift
       - path: Clipbara/SearchState.swift
       - path: Clipbara/Services/ClipQueuePasteboard.swift
       - path: Clipbara/Utilities/OwnPasteboardWrite.swift

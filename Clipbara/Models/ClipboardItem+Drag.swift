@@ -40,9 +40,10 @@ extension ClipboardItem {
             }
 
         case .fileURL:
-            if let text = textContent, let url = URL(string: text) {
+            if let files = FileClip(data: rawData), files.urls.count == 1, let url = files.urls.first {
                 provider = NSItemProvider(object: url as NSURL)
             } else {
+                // A SwiftUI drag has one provider. Move the entire group between pinboards by its clip ID.
                 provider = NSItemProvider()
             }
 

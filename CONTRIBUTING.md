@@ -82,6 +82,10 @@ This project uses `SWIFT_STRICT_CONCURRENCY: complete`. All UI-related code must
 ### Marking Clipbara's Own Pasteboard Writes
 Anything Clipbara writes to the pasteboard must carry the `OwnPasteboardWrite.mark` (or `OwnPasteboardWrite.type`) marker. The clipboard monitor ignores marked changes, so it does not re-capture what was just pasted. This replaces the old `skipNextChange()` flag, which swallowed copies made in quick succession.
 
+### Finder File Selections
+
+One history entry preserves the ordered file URLs from one copy. `FileClip` reads and writes percent-encoded absolute URLs separated by newlines, including the single URL stored by older versions. Publish each file as its own pasteboard item for both ordinary pastes and the Clip Queue.
+
 ### NSPanel + NSHostingView
 The clipboard panel uses a non-activating `NSPanel` to avoid stealing focus from the frontmost app. SwiftUI views are hosted via `NSHostingView`.
 
