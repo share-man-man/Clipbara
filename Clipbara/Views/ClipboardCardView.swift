@@ -211,20 +211,23 @@ struct ClipboardCardView: View {
         let itemSpacing: CGFloat = 6
         // Room the icon takes at the header's right end, gap to the label included.
         let iconReservedWidth = iconBodySize + DesignTokens.Header.appIconTrailingPadding + itemSpacing
+        // The same header colors apply in History, pinboards and the drag preview.
+        let colors = appState.cardColors.header(for: item.contentType, itemColor: item.textContent)
 
         return ZStack(alignment: .trailing) {
-            DesignTokens.headerColor(for: item.contentType, itemColor: item.textContent)
+            colors.background
 
             HStack(spacing: itemSpacing) {
                 typeLabel
 
                 Text(RelativeTimeFormatter.string(for: item.copiedAt))
                     .font(DesignTokens.Header.subtitleFont)
-                    .foregroundStyle(headerTextColor.opacity(DesignTokens.Header.subtitleOpacity))
+                    .opacity(DesignTokens.Header.subtitleOpacity)
                     .lineLimit(1)
 
                 Spacer(minLength: 4)
             }
+            .foregroundStyle(colors.foreground)
             .padding(.leading, DesignTokens.Card.headerLeadingPadding)
             // Keep the label clear of the icon.
             .padding(.trailing, item.sourceAppBundleId == nil ? 0 : iconReservedWidth)
@@ -242,11 +245,6 @@ struct ClipboardCardView: View {
         .clipped()
     }
 
-    /// Text color on the header band.
-    private var headerTextColor: Color {
-        DesignTokens.headerTextColor(for: item.contentType, itemColor: item.textContent)
-    }
-
     /// The clip's type (or the name the user gave it) as an icon and label.
     private var typeLabel: some View {
         HStack(spacing: 4) {
@@ -257,7 +255,6 @@ struct ClipboardCardView: View {
                 .font(DesignTokens.Header.titleFont)
                 .lineLimit(1)
         }
-        .foregroundStyle(headerTextColor)
     }
 
     /// Distinguish a whole Finder selection even when the user has renamed its card.

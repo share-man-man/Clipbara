@@ -135,7 +135,10 @@ struct ClipboardQuickLookView: View {
     }
 
     private var toolbar: some View {
-        let tint = DesignTokens.typeTint(for: item.contentType, itemColor: item.textContent)
+        // Quick Look shares the card's accent, including custom colors that blend into its dark toolbar.
+        let colors = appState.cardColors.header(for: item.contentType, itemColor: item.textContent)
+        /// Custom accents get a badge so the label retains the card's text contrast.
+        let isCustom = appState.cardColors[item.contentType] != nil
 
         return HStack(spacing: 10) {
             Button(action: onClose) {
@@ -153,7 +156,10 @@ struct ClipboardQuickLookView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
             }
-            .foregroundStyle(tint)
+            .foregroundStyle(isCustom ? colors.foreground : colors.background)
+            .padding(.horizontal, isCustom ? 7 : 0)
+            .padding(.vertical, isCustom ? 3 : 0)
+            .background(isCustom ? colors.background : .clear, in: Capsule())
 
             if let appName = item.sourceAppName {
                 Text("·")

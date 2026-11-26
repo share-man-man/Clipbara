@@ -7,7 +7,8 @@ enum DesignTokens {
     /// The color that marks a clip's type. macOS system colors, so each one
     /// matches the rest of the system and shifts for dark mode and Increase
     /// Contrast on its own. Every type gets its own hue.
-    static func typeTint(for contentType: ContentType, itemColor: String? = nil) -> Color {
+    /// - Parameter contentType: The type whose default accent is being displayed.
+    static func typeTint(for contentType: ContentType) -> Color {
         switch contentType {
         case .plainText:
             return Color(nsColor: .systemBlue)
@@ -21,31 +22,9 @@ enum DesignTokens {
             return Color(nsColor: .systemTeal)
         case .fileURL:
             return Color(nsColor: .systemOrange)
-        case .color:
-            if let hex = itemColor {
-                return Color(hex: hex) ?? Color(nsColor: .systemGray)
-            }
-            return Color(nsColor: .systemGray)
-        case .unknown:
+        case .color, .unknown:
             return Color(nsColor: .systemGray)
         }
-    }
-
-    static func headerColor(for contentType: ContentType, itemColor: String? = nil) -> Color {
-        typeTint(for: contentType, itemColor: itemColor)
-    }
-
-    /// Text on the card header. White on the type colors; a color clip's
-    /// header is the clip's own color, so a light one gets dark text.
-    static func headerTextColor(for contentType: ContentType, itemColor: String? = nil) -> Color {
-        guard contentType == .color,
-              let hex = itemColor,
-              let color = NSColor.fromHex(hex)?.usingColorSpace(.sRGB) else {
-            return .white
-        }
-        // Relative luminance (Rec. 709 weights).
-        let luminance = 0.2126 * color.redComponent + 0.7152 * color.greenComponent + 0.0722 * color.blueComponent
-        return luminance > 0.6 ? Color.black.opacity(0.82) : .white
     }
 
     // MARK: - Card

@@ -17,6 +17,10 @@ enum AppTheme: String, CaseIterable {
 
 @MainActor
 struct AppearanceSettingsTab: View {
+    /// Shared settings observed by open cards as a color changes.
+    @Environment(AppState.self) private var appState
+    /// Resolves a picker's selection using the appearance shown in this window.
+    @Environment(\.self) private var environment
     @AppStorage("appTheme") private var appTheme: String = AppTheme.system.rawValue
     @AppStorage(PanelController.animatesPanelDefaultsKey) private var animatesPanel: Bool = true
     @State private var reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -106,18 +110,50 @@ struct AppearanceSettingsTab: View {
             } header: {
                 Text("Panel")
             } footer: {
-                // The footer sits under the box and lines up with its edges,
-                // which is where System Settings puts a pane's buttons.
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Width, card size and transparency update an open panel right away. The screen applies the next time the panel opens.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                    HStack {
-                        Spacer()
-                        Button("Restore Defaults") { restoreDefaults() }
-                            .disabled(isAtDefaults)
-                    }
+                Text("Width, card size and transparency update an open panel right away. The screen applies the next time the panel opens.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                ForEach(ContentType.allCases, id: \.self) { type in
+                    cardColorRow(for: type)
                 }
+            } header: {
+                Text("Card Header Colors")
+            } footer: {
+                HStack {
+                    Spacer()
+                    Button("Restore All Appearance Defaults") { restoreDefaults() }
+                        .disabled(isAtDefaults)
+                }
+            }
+        }
+    }
+
+    /// - Parameter type: The type whose header the picker and reset button edit.
+    private func cardColorRow(for type: ContentType) -> some View {
+        // The default for a color clip is its own copied swatch.
+        let palette = appState.cardColors
+        /// Name the type in the reset action for VoiceOver as well as the tooltip.
+        let resetTitle = String(localized: "Restore Default Color for \(type.displayName)")
+        return LabeledContent {
+            HStack(spacing: 8) {
+                ColorPicker(type.displayName, selection: Binding(
+                    get: { palette.header(for: type).background },
+                    set: { palette[type] = $0.resolve(in: environment) }
+                ), supportsOpacity: false)
+                .labelsHidden()
+                Button(resetTitle, systemImage: "arrow.counterclockwise") { palette[type] = nil }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help(resetTitle)
+                    .disabled(palette[type] == nil)
+            }
+        } label: {
+            Text(type.displayName)
+            if type == .color && palette[type] == nil {
+                Text("Uses the copied color by default.")
             }
         }
     }
@@ -130,6 +166,7 @@ struct AppearanceSettingsTab: View {
             && panelHeight == PanelCardSize.defaultValue
             && panelScreen == .pointer
             && backgroundTransparency == PanelBackgroundTransparency.defaultValue
+            && appState.cardColors.isAtDefaults
     }
 
     /// Puts every setting on this tab back to its default. Assigned rather
@@ -142,6 +179,7 @@ struct AppearanceSettingsTab: View {
         panelHeight = PanelCardSize.defaultValue
         panelScreen = .pointer
         backgroundTransparency = PanelBackgroundTransparency.defaultValue
+        appState.cardColors.restoreDefaults()
     }
 
     private func applyTheme(_ theme: String) {

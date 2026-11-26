@@ -55,7 +55,8 @@ private enum SettingsPane: String, CaseIterable, Identifiable {
             return ["Ignore Confidential Content", "Ignore Temporary Content", "Excluded Apps", "Add App…"]
         case .appearance:
             return ["Theme", "System", "Light", "Dark", "Animate Panel", "Panel Width", "Card Size",
-                    "Show Panel On", "Background Transparency", "Restore Defaults"]
+                    "Show Panel On", "Background Transparency", "Card Header Colors",
+                    "Restore All Appearance Defaults", "Restore Defaults"]
         case .shortcuts:
             return ["Toggle History Panel", "Start or End Clip Queue", "Clear All History", "Quick Look Preview", "First 8 Pinboards"]
                 + (SelectionCopy.isAvailable ? ["Copy Selection When Starting"] : [])

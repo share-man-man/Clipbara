@@ -19,6 +19,8 @@ final class AppState {
     let pasteService = PasteService()
     let panelController = PanelController()
     let searchState = SearchState()
+    /// Live card color preferences for settings and every panel hosting view.
+    let cardColors = CardColors()
     let clipQueue = ClipQueue()
     /// Set while the queue shortcut waits to be let go before starting the queue.
     @ObservationIgnored private var isStartingClipQueue = false

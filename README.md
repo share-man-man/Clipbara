@@ -103,6 +103,7 @@ Both global shortcuts and the Quick Look key can be changed in **Settings > Shor
 ## Features
 
 - Text, rich text, HTML, images, links, files, and colors
+- Choose a header color for each card type in **Settings > Appearance > Card Header Colors**.
 - Optional iCloud sync with Clipbara for iPhone (App Store build)
 - Search by content or title and combine source app, type, and date filters in History
 - Finder selections stay together in one card. A single image file shows a thumbnail and pastes as the original file. Press Space to review the filenames and paths in a selection.
