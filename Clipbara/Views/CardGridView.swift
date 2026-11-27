@@ -9,8 +9,6 @@ struct CardGridView: View {
     private var pinboards: [Pinboard]
 
     @State private var filteredItems: [ClipboardItem] = []
-    /// Room the horizontal scroll bar takes under the row (`HorizontalScrollerSpace`).
-    @State private var scrollerSpace = HorizontalScrollerSpace.current
 
     var body: some View {
         Group {
@@ -23,69 +21,39 @@ struct CardGridView: View {
                         : "Your clipboard history will appear here"
                 )
             } else {
-                GeometryReader { geo in
-                    // Card height: the whole row minus its top and bottom padding,
-                    // and minus a scroll bar that sits under the row rather than over it.
-                    let cardH = max(
-                        geo.size.height - DesignTokens.Grid.topPadding - DesignTokens.Grid.bottomPadding
-                            - scrollerSpace,
-                        DesignTokens.Grid.minCardHeight
-                    )
-                    // Card width, kept in proportion to the height.
-                    let cardW = max(cardH * DesignTokens.Grid.cardAspectRatio, DesignTokens.Grid.minCardWidth)
-                    let rows = [GridItem(.fixed(cardH), spacing: 10)]
-
-                    ScrollViewReader { proxy in
-                        // No edge fade: fading these colorful cards into the
-                        // panel's light background washed them out. A card cut
-                        // off at the panel edge shows there is more to scroll.
-                        // The scroll bar follows System Settings > Appearance >
-                        // Show scroll bars: a floating one sits in the row's bottom
-                        // padding, an always shown one in `scrollerSpace` below it.
-                        ScrollView(.horizontal, showsIndicators: true) {
-                            LazyHGrid(rows: rows, spacing: DesignTokens.Grid.cardSpacing) {
-                                ForEach(filteredItems.indices, id: \.self) { index in
-                                    let item = filteredItems[index]
-                                    ClipboardCardView(
-                                        item: item,
-                                        isSelected: appState.searchState.selectedIndex == index,
-                                        searchText: appState.searchState.debouncedSearchText,
-                                        cardWidth: cardW,
-                                        cardHeight: cardH,
-                                        pinboards: pinboards,
-                                        onSelect: { _ in
-                                            appState.searchState.selectedIndex = index
-                                        },
-                                        onPaste: { selected in
-                                            appState.paste(selected)
-                                        },
-                                        onDelete: {
-                                            restoreSelectionAfterDeletingItem(at: index)
-                                        }
-                                    )
-                                    .id(item.id)
+                ScrollViewReader { proxy in
+                    PanelCardGrid { size in
+                        ForEach(filteredItems.indices, id: \.self) { index in
+                            // The selection follows the index in the filtered history.
+                            let item = filteredItems[index]
+                            ClipboardCardView(
+                                item: item,
+                                isSelected: appState.searchState.selectedIndex == index,
+                                searchText: appState.searchState.debouncedSearchText,
+                                cardWidth: size.width,
+                                cardHeight: size.height,
+                                pinboards: pinboards,
+                                onSelect: { _ in
+                                    appState.searchState.selectedIndex = index
+                                },
+                                onPaste: { selected in
+                                    appState.paste(selected)
+                                },
+                                onDelete: {
+                                    restoreSelectionAfterDeletingItem(at: index)
                                 }
-                            }
-                            .padding(.horizontal, DesignTokens.Grid.horizontalPadding)
-                            .padding(.top, DesignTokens.Grid.topPadding)
-                            .padding(.bottom, DesignTokens.Grid.bottomPadding)
-                            // Center the row while it is narrower than the panel;
-                            // a longer row widens past this and scrolls as usual.
-                            .frame(minWidth: geo.size.width, alignment: .center)
+                            )
+                            .id(item.id)
                         }
-                        // Let hover and selection shadows spill past the row
-                        // instead of being cut off under the navigation bar.
-                        .scrollClipDisabled()
-                        .onChange(of: appState.searchState.selectedIndex) { _, newIndex in
-                            if let idx = newIndex, idx < filteredItems.count {
-                                withAnimation(.easeOut(duration: 0.15)) {
-                                    proxy.scrollTo(filteredItems[idx].id, anchor: .center)
-                                }
+                    }
+                    .onChange(of: appState.searchState.selectedIndex) { _, newIndex in
+                        if let idx = newIndex, idx < filteredItems.count {
+                            withAnimation(.easeOut(duration: 0.15)) {
+                                proxy.scrollTo(filteredItems[idx].id, anchor: .center)
                             }
                         }
                     }
                 }
-                .tracksHorizontalScrollerSpace($scrollerSpace)
             }
         }
         .onChange(of: items) { _, newItems in

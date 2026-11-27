@@ -11,8 +11,6 @@ struct PinboardGridView: View {
     @Query(sort: \Pinboard.displayOrder) private var allPinboards: [Pinboard]
 
     @State private var orderedEntries: [PinboardEntry] = []
-    /// Room the horizontal scroll bar takes under the row (`HorizontalScrollerSpace`).
-    @State private var scrollerSpace = HorizontalScrollerSpace.current
     @State private var draggingEntry: PinboardEntry?
 
     private var pinboard: Pinboard? {
@@ -28,67 +26,35 @@ struct PinboardGridView: View {
                     message: "Drag clips here or use the card menu"
                 )
             } else {
-                GeometryReader { geo in
-                    // Card height: the whole row minus its top and bottom padding,
-                    // and minus a scroll bar that sits under the row rather than over it.
-                    let cardH = max(
-                        geo.size.height - DesignTokens.Grid.topPadding - DesignTokens.Grid.bottomPadding
-                            - scrollerSpace,
-                        DesignTokens.Grid.minCardHeight
-                    )
-                    // Card width, kept in proportion to the height.
-                    let cardW = max(cardH * DesignTokens.Grid.cardAspectRatio, DesignTokens.Grid.minCardWidth)
-                    let rows = [GridItem(.fixed(cardH), spacing: 10)]
-                    let pinboardItems = orderedEntries.compactMap(\.clipboardItem)
-
-                    ScrollViewReader { proxy in
-                        // No edge fade: fading these colorful cards into the
-                        // panel's light background washed them out. A card cut
-                        // off at the panel edge shows there is more to scroll.
-                        // The scroll bar follows System Settings > Appearance >
-                        // Show scroll bars: a floating one sits in the row's bottom
-                        // padding, an always shown one in `scrollerSpace` below it.
-                        ScrollView(.horizontal, showsIndicators: true) {
-                            LazyHGrid(rows: rows, spacing: DesignTokens.Grid.cardSpacing) {
-                                ForEach(Array(orderedEntries.enumerated()), id: \.element.id) { index, entry in
-                                    if let item = entry.clipboardItem {
-                                        cardView(
-                                            entry: entry,
-                                            item: item,
-                                            index: index,
-                                            cardWidth: cardW,
-                                            cardHeight: cardH
-                                        )
-                                        .id(entry.id)
-                                    }
-                                }
+                ScrollViewReader { proxy in
+                    PanelCardGrid { size in
+                        ForEach(Array(orderedEntries.enumerated()), id: \.element.id) { index, entry in
+                            if let item = entry.clipboardItem {
+                                cardView(
+                                    entry: entry,
+                                    item: item,
+                                    index: index,
+                                    cardWidth: size.width,
+                                    cardHeight: size.height
+                                )
+                                .id(entry.id)
                             }
-                            .padding(.horizontal, DesignTokens.Grid.horizontalPadding)
-                            .padding(.top, DesignTokens.Grid.topPadding)
-                            .padding(.bottom, DesignTokens.Grid.bottomPadding)
-                            // Center the row while it is narrower than the panel;
-                            // a longer row widens past this and scrolls as usual.
-                            .frame(minWidth: geo.size.width, alignment: .center)
                         }
-                        // Let hover and selection shadows spill past the row
-                        // instead of being cut off under the navigation bar.
-                        .scrollClipDisabled()
-                        .onChange(of: appState.searchState.selectedIndex) { _, newIndex in
-                            if let idx = newIndex, idx < orderedEntries.count {
-                                withAnimation(.easeOut(duration: 0.15)) {
-                                    proxy.scrollTo(orderedEntries[idx].id, anchor: .center)
-                                }
+                    }
+                    .onChange(of: appState.searchState.selectedIndex) { _, newIndex in
+                        if let idx = newIndex, idx < orderedEntries.count {
+                            withAnimation(.easeOut(duration: 0.15)) {
+                                proxy.scrollTo(orderedEntries[idx].id, anchor: .center)
                             }
                         }
                     }
                     .onAppear {
-                        syncNavigationItems(pinboardItems)
+                        syncNavigationItems(orderedEntries.compactMap(\.clipboardItem))
                     }
                     .onChange(of: orderedEntries.count) { _, _ in
                         syncNavigationItems(orderedEntries.compactMap(\.clipboardItem))
                     }
                 }
-                .tracksHorizontalScrollerSpace($scrollerSpace)
             }
         }
         .onAppear { syncEntries() }

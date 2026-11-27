@@ -73,15 +73,11 @@ enum DesignTokens {
         static let horizontalPadding: CGFloat = 16
         static let cardSpacing: CGFloat = 12
         /// Safety floor only, kept below the smallest card the Card Size
-        /// slider produces (240pt panel: 44 nav + 24 padding + 17 always shown
-        /// scroll bar leaves 155pt). A floor inside the slider's range left
-        /// the low steps with the same card while only the panel shrank.
+        /// slider produces (a 240pt panel with a 44pt bar and 24pt of padding
+        /// leaves 172pt for cards).
         static let minCardHeight: CGFloat = 140
         /// Card width relative to its height.
         static let cardAspectRatio: CGFloat = 1.16
-        /// Width of a card at `minCardHeight`, so the width floor never kicks
-        /// in before the height floor and cards keep their proportions.
-        static let minCardWidth: CGFloat = minCardHeight * cardAspectRatio
     }
 
     // MARK: - Card Header
