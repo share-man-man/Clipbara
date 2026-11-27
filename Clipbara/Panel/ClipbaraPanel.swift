@@ -1,7 +1,10 @@
 import AppKit
+import OSLog
 
 @MainActor
 final class ClipbaraPanel: NSPanel {
+    /// Records repairs to a history window's Space membership.
+    private static let logger = Logger(clipbaraCategory: "HistoryPanel")
 
     init(contentRect: NSRect) {
         super.init(
@@ -32,6 +35,35 @@ final class ClipbaraPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    /// Whether macOS lists this window among this app's windows on the active Spaces.
+    /// An order-front request alone sets `isVisible` even if the window lost its Space.
+    var isListedOnActiveSpace: Bool {
+        // Query this panel alone. A fully covered window still counts as ordered on screen.
+        guard windowNumber > 0 else { return false }
+        guard let windows = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(windowNumber)) as? [[String: Any]] else {
+            return isVisible && isOnActiveSpace
+        }
+        return windows.first?[kCGWindowIsOnscreen as String] as? Bool ?? false
+    }
+
+    /// Repairs a presentation that WindowServer still omits after ordering has settled.
+    /// - Returns: A newly ordered window sharing the original content when a repair was needed.
+    func replaceIfMissingFromActiveSpace() -> ClipbaraPanel? {
+        guard !isListedOnActiveSpace else { return nil }
+
+        // Reordering the same window keeps its stale Space membership. A new window
+        // at the requested frame gets a fresh assignment from WindowServer.
+        let replacement = ClipbaraPanel(contentRect: contentRect(forFrameRect: frame))
+        // Keep the hosting tree, including its SwiftData queries and search state.
+        let content = contentView
+        orderOut(nil)
+        contentView = nil
+        replacement.contentView = content
+        replacement.orderFrontRegardless()
+        Self.logger.notice("Replaced history window missing from the active Space")
+        return replacement
+    }
 
     /// AppKit nudges ordinary windows back inside a screen's usable area. The
     /// panel is deliberately parked off the bottom edge while it animates, and

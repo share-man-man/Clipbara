@@ -89,6 +89,9 @@ One history entry preserves the ordered file URLs from one copy. `FileClip` read
 ### NSPanel + NSHostingView
 The clipboard panel uses a non-activating `NSPanel` to avoid stealing focus from the frontmost app. SwiftUI views are hosted via `NSHostingView`.
 
+Open History brings the existing panel to the display selected in Appearance settings. The history shortcut closes it only when it is already visible on that display and in the active Space.
+When WindowServer drops the panel from the active Space, the next open transfers its hosting view to a newly ordered panel. Keep the same hosting view so its SwiftData queries and search state survive.
+
 ### SwiftData
 - Call `try? modelContext.save()` after every insert, delete or update. Don't rely on autosave.
 - Don't use `#Index` or `#Unique`: they need macOS 15, and the app targets macOS 14.

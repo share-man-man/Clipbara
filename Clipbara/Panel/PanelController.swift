@@ -6,6 +6,10 @@ import SwiftData
 @Observable
 final class PanelController {
     private var panel: ClipbaraPanel?
+    /// One check per pending presentation, cancelled as soon as dismissal starts.
+    @ObservationIgnored private var presentationCheck: Task<Void, Never>?
+    /// Allow the window ordering and the content slide to reach WindowServer.
+    private static let presentationSettleDelay: Duration = .milliseconds(350)
     /// The panel's content with its shadow (`PanelSlideView`). Slid inside the
     /// fixed panel frame so the window itself never has to travel off screen
     /// to animate.
@@ -17,7 +21,7 @@ final class PanelController {
     private(set) var isVisible: Bool = false
     /// The window is still visible while its content slides out.
     private var isHiding = false
-    /// An odd number of shortcut presses during that slide requests a reopen.
+    /// Whether to present again after the slide and its close callbacks finish.
     private var reopenAfterHiding = false
     /// Paste and Settings actions wait until the window has left the screen.
     private var hideCompletions: [@MainActor @Sendable () -> Void] = []
@@ -138,20 +142,6 @@ final class PanelController {
         }.flatMap { $0.frame.intersects(bounds) ? $0 : nil }
     }
 
-    /// Toggles the panel, queuing a reopen if its close animation is still running.
-    /// - Parameters:
-    ///   - modelContainer: The store supplying the panel's clipboard items.
-    ///   - appState: The application state used by the panel content.
-    func toggle(modelContainer: ModelContainer, appState: AppState) {
-        if isHiding {
-            reopenAfterHiding.toggle()
-        } else if isVisible {
-            hidePanel()
-        } else {
-            showPanel(modelContainer: modelContainer, appState: appState)
-        }
-    }
-
     /// Builds the panel and renders its first frame off screen so the first
     /// hotkey press only has to animate. Called shortly after launch.
     func prewarm(modelContainer: ModelContainer, appState: AppState) {
@@ -178,16 +168,33 @@ final class PanelController {
         panel = warm
     }
 
-    func showPanel(modelContainer: ModelContainer, appState: AppState) {
-        #if APPSTORE
-        ClipSync.shared.syncOnOpen()
-        ClipSync.shared.startLivePolling()
-        #endif
-        guard !isVisible else { return }
+    /// Presents the existing history window on the requested display.
+    /// - Parameters:
+    ///   - modelContainer: The store supplying history when the window is first built.
+    ///   - appState: The application state used by the panel content.
+    ///   - toggleIfVisible: Closes the panel if it is already shown on the target display.
+    func present(modelContainer: ModelContainer, appState: AppState, toggleIfVisible: Bool) {
+        if isHiding {
+            // An explicit Open during dismissal always asks to see history again.
+            reopenAfterHiding = toggleIfVisible ? !reopenAfterHiding : true
+            return
+        }
+
+        // Resolve the destination once for both the toggle decision and placement.
+        let screen = activeScreen
+        if toggleIfVisible, isVisible, let panel,
+           panel.screen == screen, panel.isListedOnActiveSpace {
+            hidePanel()
+            return
+        }
+
+        if quickLookPanel != nil { hideQuickLook() }
         anchorKeyboard()
         self.appState = appState
 
-        let screenFrame = activeScreen.visibleFrame
+        // Use the portion of the chosen display available above the Dock.
+        let screenFrame = screen.visibleFrame
+        // The window stays at this frame while its content animates.
         let endFrame = panelFrame(in: screenFrame, y: screenFrame.origin.y)
         // Read once so the frame and the content agree on the side bands.
         let inset = sideInset
@@ -209,12 +216,21 @@ final class PanelController {
         // the window and rides up into it. Moving the window itself would push
         // it onto a display stacked underneath, which is how the panel used to
         // end up on the wrong screen.
-        let animates = Self.animatesPanel
-        contentHost?.frame.origin.y = animates ? -endFrame.height : 0
+        let animates = !isVisible && Self.animatesPanel
+        if !isVisible {
+            contentHost?.frame.origin.y = animates ? -endFrame.height : 0
+        }
         panel?.alphaValue = 1
 
         panel?.orderFrontRegardless()
         panel?.makeKey()
+        verifyPresentation()
+        // A move or repeated Open keeps the search field, observers and event monitors.
+        guard !isVisible else { return }
+        #if APPSTORE
+        ClipSync.shared.syncOnOpen()
+        ClipSync.shared.startLivePolling()
+        #endif
         panel?.makeFirstResponder(nil)
 
         // Ordering a window in is not instant: the window server needs a
@@ -240,6 +256,20 @@ final class PanelController {
         installScrollMonitor()
         installKeyMonitor()
         installLayoutSettingsObserver()
+    }
+
+    /// Checks the window once after ordering. Repeated requests share the pending check.
+    private func verifyPresentation() {
+        guard presentationCheck == nil, let window = panel else { return }
+        presentationCheck = Task { @MainActor [weak self, weak window] in
+            do { try await Task.sleep(for: Self.presentationSettleDelay) } catch { return }
+            guard !Task.isCancelled, let self else { return }
+            self.presentationCheck = nil
+            guard let window, self.panel === window, self.isVisible, !self.isHiding,
+                  !NSApp.isHidden, let replacement = window.replaceIfMissingFromActiveSpace() else { return }
+            self.panel = replacement
+            replacement.makeKey()
+        }
     }
 
     private func slideContentIn() {
@@ -290,6 +320,8 @@ final class PanelController {
         reopenAfterHiding = false
         guard !isHiding else { return }
         isHiding = true
+        presentationCheck?.cancel()
+        presentationCheck = nil
         stopMenuTracking()
         #if APPSTORE
         ClipSync.shared.stopLivePolling()
@@ -336,12 +368,12 @@ final class PanelController {
         isHiding = false
         /// Snapshot both values before callbacks can open the panel again.
         let completions = hideCompletions
-        /// Reopen only if an odd number of toggles arrived during this slide.
+        /// Opening explicitly or toggling during the slide can request a reopen.
         let shouldReopen = reopenAfterHiding
         hideCompletions.removeAll()
         reopenAfterHiding = false
         for completion in completions { completion() }
-        if shouldReopen, !isVisible { appState?.togglePanel() }
+        if shouldReopen, !isVisible { appState?.openPanel() }
     }
 
     /// Tracks AppKit's synchronous menu notifications while the panel is visible.

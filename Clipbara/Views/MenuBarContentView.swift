@@ -34,7 +34,7 @@ struct MenuBarContentView: View {
         Divider()
 
         Button("Open History") {
-            appState.togglePanel()
+            appState.openPanel()
         }
         .globalKeyboardShortcut(.toggleHistoryPanel)
 

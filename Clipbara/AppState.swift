@@ -95,7 +95,9 @@ final class AppState {
         }
     }
 
-    func togglePanel() {
+    /// Presents history on the display selected in Appearance settings.
+    /// - Parameter toggleIfVisible: Allows the shortcut to close history on that display.
+    func openPanel(toggleIfVisible: Bool = false) {
         guard let container = modelContainer else { return }
         #if APPSTORE
         // Without an active trial or unlock, offer it instead of the history.
@@ -105,7 +107,7 @@ final class AppState {
             return
         }
         #endif
-        panelController.toggle(modelContainer: container, appState: self)
+        panelController.present(modelContainer: container, appState: self, toggleIfVisible: toggleIfVisible)
     }
 
     /// Starts or ends the Clip Queue.
@@ -293,7 +295,7 @@ final class AppState {
         KeyboardShortcuts.onKeyDown(for: .toggleHistoryPanel) { [weak self] in
             Task { @MainActor in
                 guard let self, self.panelHotkeyFilter.accept() else { return }
-                self.togglePanel()
+                self.openPanel(toggleIfVisible: true)
             }
         }
         KeyboardShortcuts.onKeyDown(for: .toggleClipQueue) { [weak self] in
